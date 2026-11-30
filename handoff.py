@@ -1309,11 +1309,18 @@ def verify_store(store_path):
         raise HandoffError("中转目录还没有导出的快照。")
     manifest = store.load(ref)
     total = 0
+    verified_sizes = {}
     for entry in manifest["files"]:
-        obj = store.object(entry["sha256"])
-        if not obj.is_file() or obj.stat().st_size != entry["size"] or digest(obj) != entry["sha256"]:
+        sha = entry["sha256"]
+        size = entry["size"]
+        if sha not in verified_sizes:
+            obj = store.object(sha)
+            if not obj.is_file() or obj.stat().st_size != size or digest(obj) != sha:
+                raise HandoffError("快照校验失败，文件缺失或损坏：" + entry["path"])
+            verified_sizes[sha] = size
+        elif verified_sizes[sha] != size:
             raise HandoffError("快照校验失败，文件缺失或损坏：" + entry["path"])
-        total += entry["size"]
+        total += size
     return {"id": ref["id"], "files": len(manifest["files"]), "bytes": total}
 
 
