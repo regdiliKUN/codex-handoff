@@ -735,6 +735,33 @@ class HandoffTests(unittest.TestCase):
         finally:
             obj.write_bytes(original)
 
+    def test_verify_store_hashes_shared_content_once_and_counts_both_files(self):
+        source = self.a.home / 'sessions/2026/one.jsonl'
+        duplicate = source.with_name('two.jsonl')
+        duplicate.write_bytes(source.read_bytes())
+        manifest = self.a.export(self.store)
+        sha = h.digest(source)
+        obj = h.Store(self.store).object(sha)
+        with patch.object(h, 'digest', wraps=h.digest) as digest:
+            result = h.verify_store(self.store)
+        self.assertEqual(sum(call.args == (obj,) for call in digest.call_args_list), 1)
+        self.assertEqual(result['files'], len(manifest['files']))
+        self.assertEqual(result['bytes'], sum(entry['size'] for entry in manifest['files']))
+
+        obj.write_bytes(b'x' * source.stat().st_size)
+        with self.assertRaisesRegex(h.HandoffError, 'one.jsonl'):
+            h.verify_store(self.store)
+
+    def test_verify_store_rejects_conflicting_size_for_shared_content(self):
+        store = h.Store(self.store)
+        store.initialize()
+        manifest = self.a.capture(store, [])
+        original = next(e for e in manifest['files'] if e['path'].endswith('one.jsonl'))
+        manifest['files'].append(dict(original, path='sessions/two.jsonl', size=original['size'] + 1))
+        store.publish(manifest, None)
+        with self.assertRaisesRegex(h.HandoffError, 'sessions/two.jsonl'):
+            h.verify_store(self.store)
+
     def test_diagnose_reports_state_problems(self):
         result = h.diagnose(self.a.home, self.a.data)
         self.assertEqual(result['version'], h.VERSION)
