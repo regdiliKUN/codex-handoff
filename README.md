@@ -87,4 +87,4 @@ py -3.12 -m unittest discover -s tests -p "test_*.py" -v
 
 ## 许可
 
-MIT，见 [LICENSE](LICENSE)。
+AGPL-3.0，见 [LICENSE](LICENSE)。
