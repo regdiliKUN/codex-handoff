@@ -1,3 +1,5 @@
+**简体中文** | [English](README.en.md) | [日本語](README.ja.md)
+
 # Codex 交接助手
 
 **换一台电脑，接着上次的聊天。**
